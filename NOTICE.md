@@ -1,0 +1,3 @@
+# Dependency credits
+
+Setup retains the model card for [cointegrated/RuBERT-tiny2](https://huggingface.co/cointegrated/rubert-tiny2/tree/e8ed3b0c8bbf4fb6984c3de043bf7d2f4e5969ae) (MIT). Installed packages retain their distribution notices. [wordfreq](https://github.com/rspeer/wordfreq#license) by Robyn Speer uses Apache 2.0 for code and includes CC BY-SA 4.0 data. Its sources include Google Books Ngrams, Leeds Internet Corpus, Wikipedia, ParaCrawl, OpenSubtitles and freely available SUBTLEX word lists by Marc Brysbaert and colleagues. See the installed wordfreq distribution metadata for full attribution.
