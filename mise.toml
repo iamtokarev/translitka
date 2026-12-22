@@ -1,0 +1,43 @@
+[tools]
+python = "3.13.12"
+uv = "0.12.5"
+
+[tasks.setup]
+description = "Prepare the locked Python environment and verify RuBERT offline"
+run = """
+xcrun --find swiftc
+uv sync --locked --python "$(command -v python)"
+.venv/bin/python -m engine.setup
+"""
+
+[tasks.dev]
+description = "Build and launch the development macOS Service"
+depends = ["setup"]
+run = "bash scripts/service.sh dev"
+
+[tasks.check]
+description = "Run engine, worker protocol, and native integration tests"
+depends = ["setup"]
+run = """
+.venv/bin/python -m unittest discover -s engine/tests -v
+bash scripts/service.sh check
+"""
+
+[tasks.benchmark]
+description = "Compare 134 synthetic messages and measure latency and peak memory"
+depends = ["setup"]
+run = ".venv/bin/python -m engine.benchmark"
+
+[tasks.stop]
+description = "Quit and unregister this checkout's Service"
+run = "bash scripts/service.sh stop"
+
+[tasks.clean]
+description = "Stop the Service and remove generated native builds"
+depends = ["stop"]
+run = "rm -rf .build/translitka"
+
+[tasks."model:remove"]
+description = "Stop the Service and remove only the project RuBERT cache"
+depends = ["stop"]
+run = "rm -rf .models/rubert-tiny2"

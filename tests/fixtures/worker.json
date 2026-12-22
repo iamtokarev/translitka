@@ -1,0 +1,1 @@
+{"request":{"version":1,"id":"test","text":"🙂 privet, Alex!","rules":{}},"response":{"version":1,"id":"test","text":"🙂 привет, Alex!","pairs":[{"id":0,"start":5,"source":"privet","value":"привет"},{"id":1,"start":13,"source":"Alex","value":"Alex"}],"scored":0}}
