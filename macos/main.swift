@@ -1,4 +1,7 @@
 import AppKit
+#if STANDALONE
+import SwiftUI
+#endif
 
 final class Translitka: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let recent = Recent()
@@ -7,6 +10,7 @@ final class Translitka: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var worker: Worker!
     private var status: NSStatusItem!
     private var panel: NSPanel?
+    private var settings: NSWindow?
     private let words = NSPopUpButton()
     private let mode = NSPopUpButton()
     private let spelling = NSTextField()
@@ -14,9 +18,13 @@ final class Translitka: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var message = "Select text and press ⌃⌥⌘T"
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        #if STANDALONE
+        worker = Worker(resources: Bundle.main.resourceURL!)
+        #else
         let path = Bundle.main.path(forResource: "checkout", ofType: "txt")!
         let root = try! String(contentsOfFile: path, encoding: .utf8)
         worker = Worker(root: URL(fileURLWithPath: root))
+        #endif
         let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("translitka/dictionary.json")
         store = try? DictionaryStore(file: file)
@@ -28,7 +36,20 @@ final class Translitka: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         status.menu = menu
         NSApp.servicesProvider = self
+        #if !STANDALONE
         NSUpdateDynamicServices()
+        #endif
+        let editMenu = NSMenu(title: "Edit")
+        for (title, action, key) in [("Cut", #selector(NSText.cut(_:)), "x"),
+                                    ("Copy", #selector(NSText.copy(_:)), "c"),
+                                    ("Paste", #selector(NSText.paste(_:)), "v"),
+                                    ("Select All", #selector(NSText.selectAll(_:)), "a")] {
+            editMenu.addItem(withTitle: title, action: action, keyEquivalent: key)
+        }
+        let main = NSMenu()
+        main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = NSMenu(title: "translitka")
+        main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = editMenu
+        NSApp.mainMenu = main
     }
 
     func applicationWillTerminate(_ note: Notification) { worker?.stop() }
@@ -67,6 +88,11 @@ final class Translitka: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let correct = menu.addItem(withTitle: "Correct last conversion…",
             action: recent.pairs().isEmpty ? nil : #selector(edit), keyEquivalent: "")
         correct.target = self
+        #if STANDALONE
+        let preferences = menu.addItem(withTitle: "Settings…",
+            action: store == nil ? nil : #selector(showSettings), keyEquivalent: ",")
+        preferences.target = self
+        #else
         let remove = NSMenu()
         for (key, rule) in (store?.rules ?? [:]).sorted(by: { $0.key < $1.key }) {
             let detail = rule.mode == .keep ? rule.mode.title : "\(rule.value) · \(rule.mode.title)"
@@ -76,15 +102,41 @@ final class Translitka: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let rules = menu.addItem(withTitle: "Remove dictionary entry", action: nil, keyEquivalent: "")
         if !remove.items.isEmpty { rules.submenu = remove }
+        #endif
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit translitka", action: #selector(NSApp.terminate(_:)), keyEquivalent: "q")
     }
 
+    #if STANDALONE
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let panel, panel.isVisible { panel.makeKeyAndOrderFront(nil) }
+        else { showSettings() }
+        return true
+    }
+
+    @objc private func showSettings() {
+        guard let store else { return }
+        if settings == nil {
+            let view = SettingsView(store: store, worker: worker)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.title = "translitka Settings"
+            window.isReleasedWhenClosed = false
+            window.isRestorable = false
+            window.center()
+            settings = window
+        }
+        NSApp.activate()
+        settings?.makeKeyAndOrderFront(nil)
+    }
+    #else
     @objc private func deleteRule(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         do { try store.set(key, nil) }
         catch { message = "Could not update the dictionary." }
     }
+
+    #endif
 
     @objc private func forget() {
         expiration?.invalidate()
@@ -180,6 +232,24 @@ final class Translitka: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 signal(SIGPIPE, SIG_IGN)
+#if STANDALONE
+if CommandLine.arguments.contains("--self-test") {
+    let worker = Worker(resources: Bundle.main.resourceURL!)
+    do {
+        let simple = try worker.convert("privet, kak dela?", rules: [:])
+        guard simple.text == "привет, как дела?", !worker.modelLoaded else { throw Problem.invalid }
+        let scored = try worker.convert("my kupili ugol dlya grilya", rules: [:])
+        guard scored.text == "мы купили уголь для гриля", worker.modelLoaded else { throw Problem.invalid }
+        print("Bundled engine passed simple and model-scored conversions.")
+        worker.stop()
+        exit(0)
+    } catch {
+        worker.stop()
+        print(error.localizedDescription)
+        exit(1)
+    }
+}
+#endif
 let app = NSApplication.shared
 let provider = Translitka()
 app.delegate = provider

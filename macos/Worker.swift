@@ -35,8 +35,17 @@ final class Worker {
     private var reader: FileHandle?
     private var idle: Timer?
     private var busy = false
+    private var loaded = false
     let idleSeconds: TimeInterval
     var running: Bool { child?.isRunning == true }
+    var modelLoaded: Bool { running && loaded }
+
+    init(resources: URL) {
+        root = resources
+        executable = resources.appendingPathComponent("python/bin/python3.13")
+        arguments = ["-I", "-B", "-u", resources.appendingPathComponent("bundled_worker.py").path]
+        idleSeconds = 600
+    }
 
     init(root: URL, arguments: [String] = ["-B", "-u", "-m", "engine.worker"],
          idleSeconds: TimeInterval = 600) {
@@ -87,6 +96,7 @@ final class Worker {
             guard exchange.done.wait(timeout: deadline) == .success,
                   DispatchTime.now() < deadline else { throw Problem.deadline }
             let reply = try exchange.result.get()
+            if reply.scored > 0 { loaded = true }
             idle = Timer.scheduledTimer(withTimeInterval: idleSeconds, repeats: false) {
                 [weak self] _ in self?.stop()
             }
@@ -101,6 +111,7 @@ final class Worker {
         idle?.invalidate()
         if let child, child.isRunning { child.terminate() }
         child = nil
+        loaded = false
         writer = nil
         reader = nil
     }

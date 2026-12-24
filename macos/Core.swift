@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 enum Mode: String, Codable, CaseIterable {
     case prefer, keep, replace
@@ -23,7 +24,7 @@ enum Problem: Error, LocalizedError {
         switch self {
         case .invalid: return "Invalid engine response. Try again."
         case .deadline: return "Conversion timed out. Try a shorter selection."
-        case .unavailable: return "Engine unavailable. Run mise run setup in the project."
+        case .unavailable: return "Engine unavailable. Restart translitka or reinstall the app."
         case .oversized: return "Selection or dictionary too large. Try a shorter selection."
         case .spelling: return "Enter one Russian word of up to 64 letters."
         case .busy: return "Another conversion is still in progress."
@@ -31,9 +32,9 @@ enum Problem: Error, LocalizedError {
     }
 }
 
-final class DictionaryStore {
+final class DictionaryStore: ObservableObject {
     let file: URL
-    private(set) var rules: [String: Rule] = [:]
+    @Published private(set) var rules: [String: Rule] = [:]
 
     init(file: URL) throws {
         self.file = file

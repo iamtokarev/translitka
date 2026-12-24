@@ -41,3 +41,17 @@ run = "rm -rf .build/translitka"
 description = "Stop the Service and remove only the project RuBERT cache"
 depends = ["stop"]
 run = "rm -rf .models/rubert-tiny2"
+
+[tasks.build]
+description = "Build and test the offline standalone app"
+depends = ["setup"]
+run = "bash scripts/service.sh build"
+
+[tasks.install]
+description = "Build, verify and install translitka in your Applications folder"
+depends = ["build"]
+run = "bash scripts/install.sh"
+
+[tasks."check:installed"]
+description = "Test the installed app and its macOS Service with synthetic text"
+run = "bash scripts/service.sh verify"

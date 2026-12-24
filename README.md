@@ -11,19 +11,19 @@ Type Russian in Latin letters, select a passage and convert it to Cyrillic in pl
 
 ## Quick start
 
-Requires an Apple silicon Mac, macOS 14+, Apple Command Line Tools and [mise](https://mise.jdx.dev/).
+Build locally on an Apple silicon Mac with macOS 14+, Apple Command Line Tools and [mise](https://mise.jdx.dev/).
 
 ```sh
 git clone https://github.com/iamtokarev/translitka.git
 cd translitka
 mise trust
 mise install
-mise run dev
+mise run install
 ```
 
-The first run downloads dependencies and the model (about 121 MiB). This development build runs from the checkout. Keep it in place while the Service is installed.
+This builds, checks and opens `~/Applications/translitka.app`. The app includes Python and RuBERT-tiny2 (about 710 MiB total). Only the first build needs downloads. The installed app runs independently of the checkout and is signed locally for personal use.
 
-1. Look for **Я** in the menu bar.
+1. Launch **translitka** from Spotlight or Finder. Choose **Я → Settings…** for Launch at Login, model status and dictionary management.
 2. Select editable text and press **⌃⌥⌘T** (Control–Option–Command–T), or right-click and choose **Services → Convert with translitka**.
 3. Review the result. Press **⌘Z** to undo in compatible editors.
 
@@ -37,7 +37,11 @@ Choose **Я → Correct last conversion…** and select a word. Saved rules matc
 - **Always keep** leaves a name like `GitHub` untouched.
 - **Always replace** maps `šas` to `щас` every time.
 
-Only confirmed rules are saved locally. The latest word pairs expire after five minutes, on the next conversion or when you quit. Use **Я → Remove dictionary entry** to forget a rule.
+The latest word pairs expire after five minutes, on the next conversion or when you quit. Saved rules live in `~/Library/Application Support/translitka/dictionary.json` and survive app updates.
+
+## Updates and removal
+
+Run `mise run install` from an updated checkout to replace the app. To uninstall, disable Launch at Login, quit from the Я menu and move the app to Trash. The dictionary stays on your Mac.
 
 ## Under the hood
 
@@ -45,9 +49,11 @@ A Swift Service sends the selection to a local Python worker. Word frequencies a
 
 | Command | Purpose |
 | --- | --- |
-| `mise run dev` | Set up, build and launch |
+| `mise run build` | Build and test `.build/translitka/release/translitka.app` |
+| `mise run check:installed` | Verify the installed app and its macOS Service with sample text |
+| `mise run dev` | Run from source, using a separate Dev menu item if the app is installed |
 | `mise run check` | Run Python and Swift tests |
 | `mise run benchmark` | Compare 134 examples and measure speed and memory |
-| `mise run stop` | Quit and unregister before moving or deleting the checkout |
+| `mise run stop` | Quit and unregister the development Service only |
 
 See [model comparisons](research/ENCODERS.md), [browser trials](research/FEASIBILITY.md) and [dependency credits](NOTICE.md).
